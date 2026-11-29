@@ -419,9 +419,15 @@ const authenticateToken = async (req: any, res: any, next: any) => {
       req.user = { userId: user.id, uid: decodedToken.uid, email: user.email, auth_time: decodedToken.auth_time, is_2fa_enabled: user.is_2fa_enabled, verified_auth_times: user.verified_auth_times || [] };
       next();
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error("Firebase auth error:", error);
-    return res.status(403).json({ error: 'Forbidden: Auth verification failed or token expired' });
+    const isExpired = error?.code === 'auth/id-token-expired' || 
+                      String(error?.message).includes('expired') || 
+                      error?.errorInfo?.code === 'auth/id-token-expired';
+    if (isExpired) {
+      return res.status(401).json({ error: 'token_expired', code: 'auth/id-token-expired' });
+    }
+    return res.status(403).json({ error: 'Forbidden: Auth verification failed' });
   }
 };
 
@@ -1851,16 +1857,11 @@ app.post('/api/study_sessions', authenticateToken, async (req: any, res: any) =>
 
 const modelsToTry = [
   'gemini-2.5-flash',
-  'gemini-3.5-flash-lite',
   'gemini-3.5-flash',
   'gemini-3.1-flash-lite',
-  'gemini-flash-latest',
-  'gemini-3.7-flash',
-  'gemini-3.8-flash',
   'gemini-3.6-flash',
-  'gemma-4-31b-it',
-  'gemma-4-26b-a4b-it',
-  'gemma-4-4b-it'
+  'gemini-3.5-flash-lite',
+  'gemini-flash-latest'
 ];
 
 async function generateWithGeminiFallback(options: {
@@ -1875,36 +1876,30 @@ async function generateWithGeminiFallback(options: {
     ? [options.specificModel, ...modelsToTry.filter(m => m !== options.specificModel)] 
     : modelsToTry;
 
-  for (const model of models) {
+  for (let i = 0; i < models.length; i++) {
+    const model = models[i];
     try {
       console.log(`Trying Gemini model: ${model}...`);
       
-      const isGemma = model.toLowerCase().includes('gemma');
       const config: any = {
         temperature: 0.3
       };
       
-      let finalContents = [...options.contents];
+      config.systemInstruction = options.systemInstruction;
+      config.tools = options.tools;
+      config.responseMimeType = options.responseMimeType;
 
-      if (!isGemma) {
-        config.systemInstruction = options.systemInstruction;
-        config.tools = options.tools;
-        config.responseMimeType = options.responseMimeType;
-      } else if (options.systemInstruction) {
-        // Gemma models often do not support systemInstruction or tools directly
-        finalContents.unshift({ role: 'model', parts: [{ text: 'Understood.' }] });
-        finalContents.unshift({ role: 'user', parts: [{ text: `[System Instruction: ${options.systemInstruction}]` }] });
-      }
-
-      // 8.5s per-model timeout so an overloaded model immediately falls back before Vercel kills the function
+      // Allow primary model 28s to generate rich, detailed academic responses without being cut short.
+      // Fallback models get 15s each so alternative models can respond if primary fails.
+      const timeoutMs = (i === 0) ? 28000 : 15000;
       const timeoutPromise = new Promise((_, reject) => 
-        setTimeout(() => reject(new Error(`Timeout: Model ${model} took longer than 6.5s`)), 6500)
+        setTimeout(() => reject(new Error(`Timeout: Model ${model} took longer than ${timeoutMs / 1000}s`)), timeoutMs)
       );
 
       const response: any = await Promise.race([
         geminiAi.models.generateContent({
           model: model,
-          contents: finalContents,
+          contents: options.contents,
           config: config
         }),
         timeoutPromise

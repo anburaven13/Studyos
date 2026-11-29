@@ -9,6 +9,7 @@ import rehypeRaw from 'rehype-raw';
 import { simulateAiResponse, extractTextFromDocument, extractTextFromMultipleDocuments } from '../lib/aiService';
 import { cn } from '../lib/utils';
 import { useAuth } from '../lib/AuthContext';
+import { apiFetch } from '../lib/apiClient';
 
 type Message = {
   id: string;
@@ -118,9 +119,7 @@ export default function Tutor() {
   useEffect(() => {
     if (!token) return;
 
-    fetch(`/api/tutor/history`, {
-      headers: { Authorization: `Bearer ${token}` }
-    })
+    apiFetch(`/api/tutor/history`)
       .then(async r => {
         if (!r.ok) return [];
         try {
@@ -135,9 +134,9 @@ export default function Tutor() {
             setMessages(prev => {
               // If local has more messages than cloud (e.g. typed offline), push local to cloud
               if (prev.length > data.length) {
-                fetch(`/api/tutor/history`, {
+                apiFetch(`/api/tutor/history`, {
                   method: 'POST',
-                  headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                  headers: { 'Content-Type': 'application/json' },
                   body: JSON.stringify({ messages: prev })
                 }).catch(err => console.error('Cloud push error', err));
                 return prev;
@@ -149,9 +148,9 @@ export default function Tutor() {
             // Cloud has no chat yet, but user has existing local chat! Push local to cloud
             setMessages(prev => {
               if (prev.length > 1) {
-                fetch(`/api/tutor/history`, {
+                apiFetch(`/api/tutor/history`, {
                   method: 'POST',
-                  headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                  headers: { 'Content-Type': 'application/json' },
                   body: JSON.stringify({ messages: prev })
                 }).catch(err => console.error('Cloud upload error', err));
               }
@@ -175,9 +174,9 @@ export default function Tutor() {
     if (messages.length <= 1) return;
 
     const timer = setTimeout(() => {
-      fetch(`/api/tutor/history`, {
+      apiFetch(`/api/tutor/history`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ messages })
       }).catch(e => console.error('Failed to save history to cloud', e));
     }, 600);
@@ -351,16 +350,14 @@ export default function Tutor() {
         localStorage.setItem('tutor_messages', JSON.stringify(reset));
       } catch (e) {}
 
-      if (token) {
-        try {
-          await fetch(`/api/tutor/history`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-            body: JSON.stringify({ messages: reset, clear: true })
-          });
-        } catch (e) {
-          console.error('Failed to clear cloud history', e);
-        }
+      try {
+        await apiFetch(`/api/tutor/history`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ messages: reset, clear: true })
+        });
+      } catch (e) {
+        console.error('Failed to clear cloud history', e);
       }
     }
   };

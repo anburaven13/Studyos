@@ -1,4 +1,4 @@
-import { auth } from './firebase';
+import { apiFetch } from './apiClient';
 
 export type ProviderInfo = {
   provider: 'openrouter' | 'nvidia' | 'groq' | 'google';
@@ -8,9 +8,6 @@ export type ProviderInfo = {
 
 export const simulateAiResponse = async (prompt: string | any[], customSystemPrompt?: string, userContext?: string, providerInfo?: ProviderInfo) => {
   try {
-    const currentUser = auth.currentUser;
-    const token = currentUser ? await currentUser.getIdToken() : localStorage.getItem('token');
-    
     const body: any = { customSystemPrompt, userContext, providerInfo };
     if (typeof prompt === 'string') {
       body.prompt = prompt;
@@ -18,11 +15,10 @@ export const simulateAiResponse = async (prompt: string | any[], customSystemPro
       body.messages = prompt;
     }
 
-    const response = await fetch('/api/ai/chat', {
+    const response = await apiFetch('/api/ai/chat', {
       method: 'POST',
       headers: { 
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
+        'Content-Type': 'application/json'
       },
       body: JSON.stringify(body)
     });
@@ -111,9 +107,6 @@ export const compressImageForOcr = async (file: File, maxDimension = 1600, quali
 
 export const extractTextFromDocument = async (file: File): Promise<string> => {
   try {
-    const currentUser = auth.currentUser;
-    const token = currentUser ? await currentUser.getIdToken() : localStorage.getItem('token');
-    
     if (file.type === 'application/pdf') {
       const arrayBuffer = await file.arrayBuffer();
       const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer) }).promise;
@@ -139,11 +132,10 @@ export const extractTextFromDocument = async (file: File): Promise<string> => {
           imagesBatch.push({ base64Data: base64, mimeType: 'image/jpeg' });
         }
 
-        const response = await fetch('/api/ai/gemini-vision', {
+        const response = await apiFetch('/api/ai/gemini-vision', {
           method: 'POST',
           headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
+            'Content-Type': 'application/json'
           },
           body: JSON.stringify({ images: imagesBatch })
         });
@@ -158,11 +150,10 @@ export const extractTextFromDocument = async (file: File): Promise<string> => {
     } else {
       const base64Data = await compressImageForOcr(file);
       
-      const response = await fetch('/api/ai/gemini-vision', {
+      const response = await apiFetch('/api/ai/gemini-vision', {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
+          'Content-Type': 'application/json'
         },
         body: JSON.stringify({ images: [{ base64Data, mimeType: 'image/jpeg' }] })
       });
@@ -184,9 +175,6 @@ export const extractTextFromMultipleDocuments = async (files: File[]): Promise<s
   if (files.length === 1) return extractTextFromDocument(files[0]);
 
   try {
-    const currentUser = auth.currentUser;
-    const token = currentUser ? await currentUser.getIdToken() : localStorage.getItem('token');
-    
     const imageFiles = files.filter(f => f.type.startsWith('image/'));
     const pdfFiles = files.filter(f => f.type === 'application/pdf');
 
@@ -201,11 +189,10 @@ export const extractTextFromMultipleDocuments = async (files: File[]): Promise<s
         })
       );
 
-      const response = await fetch('/api/ai/gemini-vision', {
+      const response = await apiFetch('/api/ai/gemini-vision', {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
+          'Content-Type': 'application/json'
         },
         body: JSON.stringify({ images: imagesBatch })
       });
@@ -236,13 +223,10 @@ export const extractTextFromMultipleDocuments = async (files: File[]): Promise<s
 
 export const generateFlashcards = async (content: string, userContext?: string): Promise<{front: string, back: string}[]> => {
   try {
-    const currentUser = auth.currentUser;
-    const token = currentUser ? await currentUser.getIdToken() : localStorage.getItem('token');
-    const response = await fetch('/api/ai/flashcards', {
+    const response = await apiFetch('/api/ai/flashcards', {
       method: 'POST',
       headers: { 
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
+        'Content-Type': 'application/json'
       },
       body: JSON.stringify({ content, userContext })
     });
@@ -261,13 +245,10 @@ export const generateFlashcards = async (content: string, userContext?: string):
 
 export const extractRoutineFromData = async (rawData: string): Promise<{schedule: Record<string, any[]>} | null> => {
   try {
-    const currentUser = auth.currentUser;
-    const token = currentUser ? await currentUser.getIdToken() : localStorage.getItem('token');
-    const response = await fetch('/api/ai/extract-routine', {
+    const response = await apiFetch('/api/ai/extract-routine', {
       method: 'POST',
       headers: { 
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
+        'Content-Type': 'application/json'
       },
       body: JSON.stringify({ rawData })
     });

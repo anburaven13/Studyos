@@ -7,6 +7,16 @@ import { useTheme } from '../components/ThemeProvider';
 export default function Settings() {
   const { user, token, logout, syncUser, updateUser } = useAuth();
   const { theme, setTheme } = useTheme();
+  const [glassQuality, setGlassQuality] = useState<'standard' | 'high'>(() => {
+    if (typeof window === 'undefined') return 'standard';
+    return localStorage.getItem('studyos_glass_quality') === 'high' ? 'high' : 'standard';
+  });
+
+  const handleGlassQualityChange = (next: 'standard' | 'high') => {
+    setGlassQuality(next);
+    localStorage.setItem('studyos_glass_quality', next);
+    window.dispatchEvent(new CustomEvent('studyos:glass-quality-change', { detail: next }));
+  };
   
   const [show2FAModal, setShow2FAModal] = useState(false);
   const [qrCode, setQrCode] = useState('');
@@ -260,6 +270,42 @@ export default function Settings() {
           </div>
 
           <div className="pt-4 border-t border-border">
+            <div className="flex items-center justify-between py-2 mb-4">
+              <div className="flex items-center gap-3">
+                <svg className="w-5 h-5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+                </svg>
+                <div>
+                  <div className="font-medium">Glass Quality</div>
+                  <div className="text-sm text-muted-foreground">Standard blur (default) or High refraction on Chromium</div>
+                </div>
+              </div>
+              <div className="inline-flex rounded-lg bg-muted p-1">
+                <button
+                  type="button"
+                  onClick={() => handleGlassQualityChange('standard')}
+                  className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${
+                    glassQuality === 'standard'
+                      ? 'bg-background text-foreground shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  Standard
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleGlassQualityChange('high')}
+                  className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${
+                    glassQuality === 'high'
+                      ? 'bg-background text-foreground shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  High
+                </button>
+              </div>
+            </div>
+
             <h3 className="text-md font-semibold mb-4">Account Security</h3>
             <div className="space-y-4">
               <div className="flex items-center justify-between py-2">
